@@ -1,0 +1,323 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\emergencystretch=1.5em
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\sig}{\sigma}
+\newcommand{\ord}{\operatorname{ord}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+
+\title{\textbf{Kernel-Checked Lower Bounds and High-Performance Certification\\for Potential Friends of 10}}
+\author{Daniele Serini}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The integer $10$ is conjectured to be \emph{solitary}, i.e., there exists no positive integer $N \neq 10$ sharing its abundancy index $I(N) = \sigma(N)/N = 9/5$, equivalently $5\,\sigma(N) = 9\,N$. Despite sustained analytic and computational progress---culminating in November~2026 with Fifka's proof that any friend of $10$ satisfies $\omega(N) \ge 11$ and $N > 10^{38}$---the global Solitary~10 conjecture remains \textbf{open}.
+
+We present two complementary, independently audited contributions that raise the formal-verification frontier while pushing computational magnitude bounds sharply upward:
+\begin{enumerate}[label=(\Alph*)]
+  \item \textbf{First Lean~4 kernel-checked proof beyond $\omega \ge 6$.} We construct a self-contained Lean~4 library (\texttt{v4.36.0}, zero \texttt{sorry}, zero \texttt{native\_decide}, axioms strictly \texttt{[propext, Classical.choice, Quot.sound]}) proving 25+ unconditional structural theorems together with a formally verified refutation-certificate checker \texttt{checkCert\_sound}. By checking compact Rust-exported branch-and-bound certificates in Lean's kernel (\texttt{CertOmega6}, sharded \texttt{CertOmega7*}), we prove unconditionally in Lean~4 that every friend of $10$ satisfies $\omega(N) \ge 8$ (\texttt{friend\_omega\_ge\_8}) and
+  \[
+    N \ge 11^2 (5\cdot 7\cdot 11\cdot 13\cdot 17\cdot 19\cdot 23\cdot 31)^2 = 160{,}759{,}867{,}034{,}729{,}988{,}025 \approx 1.608 \times 10^{20}
+  \]
+  (\texttt{friend\_ge\_omega8\_bound}), improving the formal kernel-verified record from $\omega \ge 6$ ($N \ge 8.418 \times 10^{14}$) to $\omega \ge 8$.
+  \item \textbf{High-performance 12-core pure-\texttt{std} Rust certification and $N > 10^{57}$ magnitude record.} Combining 64-bit Montgomery arithmetic with Sinclair's deterministic Miller--Rabin basis~\cite{sinclair2011deterministic}, 15-base Miller--Rabin testing below the Sorenson--Webster threshold $3.317 \times 10^{24}$ plus deterministic Pratt/Lucas certificates, Zsigmondy $\bmod\, 5/25/125$ accounting, two-slot $\Phi_5$-smooth window filtering, and exact rational interval narrowing, our certifier reproduces $\omega(N) \ge 10$ ($\omega \le 9$ excluded) in $3.763\,\mathrm{s}$ wall time ($579{,}702$ nodes, zero uncertified leaves, zero unproved large primes)---an $\approx 2.4 \times 10^4$-fold wall-clock speedup ($\approx 2 \times 10^3$-fold in total CPU core-seconds) over Thackeray's $\sim 25\mathrm{h}$ run. Coupling $\omega \le 9$ certification with an exact magnitude-pruning pass over $\omega \in \{10,\dots,18\}$ ($4{,}087{,}746$ nodes in $10.556\,\mathrm{s}$, uncertified leaves $= 0$, unproved primes $= 0$) and the analytic tail bound for $\omega \ge 19$ ($N \ge 5.576 \times 10^{57}$) proves unconditionally that \textbf{any friend of $10$ satisfies $N > 10^{57}$}, advancing Fifka's $N > 10^{38}$ bound by 19 orders of magnitude in $14.319\,\mathrm{s}$ total wall time. We also report transparent checkpointed progress on unconditional $\omega = 10$ ($386/562$ units, $68.7\%$) and $\omega = 11$ ($23/983$ units, $2.3\%$), identify the exact greedy Egyptian-fraction pole $\{5^2, 7, 11, 13, 31, 97, 52453\}$ obstructing naive $\omega = 10$ search, and document a transitive closed-graph search over $\omega \in [11,20]$.
+\end{enumerate}
+\end{abstract}
+
+\section{Introduction and November 2026 Literature Audit}
+\label{sec:intro}
+
+For a positive integer $n$, let $\sigma(n) = \sum_{d \mid n} d$ denote the sum-of-divisors function and $I(n) = \sigma(n)/n$ its abundancy index. Two distinct positive integers $m \neq n$ are \emph{friends} if $I(m) = I(n)$; an integer without friends is \emph{solitary}. Since $I(10) = 18/10 = 9/5$ with $\gcd(10, 18) = 2 > 1$, elementary coprimality criteria fail to settle whether $10$ is solitary~\cite{anderson1977friendly}. A positive integer $N \neq 10$ is a \emph{friend of $10$} if and only if
+\begin{equation}
+\label{eq:friend10}
+5\,\sigma(N) = 9\,N, \qquad N \ge 1,\quad N \neq 10.
+\end{equation}
+
+Over the past two decades, structural and computational constraints on any putative friend of $10$ have sharpened considerably:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Ward (2008)~\cite{ward2008ten}:} proved that any friend $N$ of $10$ is an odd square with $5 \mid N$, $3 \nmid N$, at least one prime $p \equiv 1 \pmod 3$ satisfying $v_p(N) \equiv 2 \pmod 6$, and $\omega(N) \ge 6$ distinct prime factors (hence a largest prime factor $\ge 31$).
+  \item \textbf{Thackeray (2024)~\cite{thackeray2024solitary}:} gave the first exhaustive computer-assisted refutation of $\omega(N) \le 9$ in approximately $25$ CPU hours, proving $\omega(N) \ge 10$.
+  \item \textbf{Chatterjee, Mandal, and Mandal (2024)~\cite{chatterjee2024friends10}:} independently derived $\omega(N) \ge 7$, showed that $N = 5^{2a} m^2$ has non-squarefree $m$, and proved the existence of a prime $r \equiv 1 \pmod{10}$ with $v_r(N) \equiv 4 \pmod{10}$ (in particular $r^4 \mid N$).
+  \item \textbf{Mandal and Mandal (2024--2026)~\cite{mandal2024necessary,mandal2024lowerbounds,mandal2025abundancy}:} established recursive upper bounds on the smallest prime divisors $q_2, q_3, q_4, \dots$, congruences modulo $8$ relating $\sigma(5^{2a})$ and $\sigma(Q^2)$ (for $N = 5^{2a} Q^2$), and exponential bounds in $\omega(N)$ (note that $625 \cdot 9^{\omega-3}$ remains weaker than Ward's square-product bound for $\omega \ge 6$).
+  \item \textbf{Rossi (2026)~\cite{rossi2026solitary10}:} mechanized cyclotomic closure searches in the open-source \texttt{solitary10} project, identifying errata in earlier hand arguments and providing reproducible search tooling.
+  \item \textbf{Fifka (November 2026)~\cite{fifka2026ten}:} extended Rossi's framework in PARI/GP ($157{,}210{,}962$ tree nodes across $11.4\,\mathrm{h}$ on 12 threads) to exclude $\omega(N) = 10$, establishing $\omega(N) \ge 11$ and $N > 10^{38}$.
+  \item \textbf{Google DeepMind \texttt{formal-conjectures}~\cite{deepmind2025formalconjectures}:} cataloged the open conjecture \texttt{is\_ten\_solitary} in Lean~4 as a formalization benchmark.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Progression of verified bounds on potential friends $N \neq 10$ of $10$ through November 2026. The global conjecture ($\forall N \neq 10,\, 5\sigma(N) \neq 9N$) remains open.}
+\label{tab:lit_progression}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+Result / Source & Lower Bound on $\omega(N)$ & Lower Bound on $N$ & Verification Basis \\
+\midrule
+Ward (2008)~\cite{ward2008ten} & $\omega(N) \ge 6$ & $> 6.957 \times 10^{12}$ & Pen-and-paper \\
+Chatterjee--Mandal--Mandal (2024)~\cite{chatterjee2024friends10} & $\omega(N) \ge 7$ & $> 10^{14}$ & Pen-and-paper \\
+Thackeray (2024)~\cite{thackeray2024solitary} & $\omega(N) \ge 10$ & $\approx 7.495 \times 10^{25}$ & C++ search ($\sim 25\mathrm{h}$ CPU) \\
+Fifka (Nov 2026)~\cite{fifka2026ten} & $\omega(N) \ge 11$ & $> 10^{38}$ & PARI/GP ($11.4\mathrm{h}$, 12 threads) \\
+\textbf{This work (Pillar A)} & $\boldsymbol{\omega(N) \ge 8}$ & $\boldsymbol{\ge 1.60759 \times 10^{20}}$ & \textbf{Lean~4 kernel} (\texttt{0 sorry}) \\
+\textbf{This work (Pillar B)} & $\omega(N) \ge 10$ (re-cert.) & $\boldsymbol{> 10^{57}}$ & \textbf{12-core Rust} ($14.319\mathrm{s}$ total) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:lit_progression} summarizes this state of the art alongside the two contributions of the present paper. Crucially, while computational lower bounds have reached $\omega \ge 11$ and $N > 10^{38}$, no prior formal proof inside a proof assistant kernel had gone beyond $\omega \ge 6$, nor had unconditional magnitude exclusion been pushed past $10^{38}$ independently of full $\omega = 10$ exhaustion. Section~\ref{sec:lean_structural} presents our library of structural theorems in Lean~4~\cite{demoura2021lean4}; Section~\ref{sec:lean_certs} describes the kernel-checked refutation certificate architecture yielding $\omega(N) \ge 8$; Section~\ref{sec:rust} details the multi-core Rust certifier and the $N > 10^{57}$ bound; Section~\ref{sec:graph} summarizes the closed-graph counterexample search; Section~\ref{sec:repro} covers reproducibility; and Section~\ref{sec:limitations} analyzes why Solitary~10 remains open.
+
+\section{Unconditional Structural and Infinite-Family Theorems in Lean 4}
+\label{sec:lean_structural}
+
+Our Lean~4 formalization~\cite{demoura2021lean4} lives in a standalone project (\texttt{lean/lakefile.toml}, Lean \texttt{v4.36.0}) with zero external dependencies (neither Mathlib nor Batteries) and builds cleanly across 32 Lake jobs with zero errors and zero warnings. Every theorem depends strictly on Lean's three standard foundational axioms \texttt{[propext, Classical.choice, Quot.sound]} (verified explicitly by 30 \texttt{\#print axioms} declarations logged in \texttt{results/lean\_axioms\_audit.txt}).
+
+\subsection{Core Definitions and Arithmetic Foundations}
+
+In \texttt{Solitary10/Sigma.lean} ($564$ lines, 24 theorems), \texttt{Solitary10/Structural.lean} ($174$ lines, 19 theorems), and \texttt{Solitary10/OmegaSix.lean} ($1{,}369$ lines, 49 theorems), we define \texttt{divisors n}, \texttt{sigma n}, primality \texttt{IsPrime p}, decidable \texttt{isPrimeBool p}, ordered prime-exponent factorization \texttt{factorList n : List (Nat $\times$ Nat)}, $p$-adic valuation \texttt{vp p n}, and
+\[
+  \texttt{IsFriendOf10 N} \;:=\; N \ge 1 \land N \neq 10 \land 5 * \texttt{sigma N} = 9 * N.
+\]
+From these definitions we formalize without \texttt{sorry} all foundational properties of a friend of $10$:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Multiplicativity and ceiling} (\texttt{sigma\_mul\_coprime}, \texttt{sigma\_prime\_pow\_bound}, \texttt{sigma\_global\_ceiling}): $(p-1)\,\sigma(p^k) < p^{k+1}$ and $I(n) < \prod_{p \mid n} p/(p-1)$.
+  \item \textbf{Parity and square structure} (\texttt{friend\_div\_five}, \texttt{friend\_odd}, \texttt{friend\_is\_square}, \texttt{friend\_div\_25}): $N$ is an odd square divisible by $25$, so every prime factor $p \mid N$ has positive even multiplicity $v_p(N) = 2a_p \ge 2$.
+  \item \textbf{Exclusion of $3$ and divisibility of $\sigma(N)$} (\texttt{friend\_not\_div\_three}, \texttt{friend\_least\_prime\_five}, \texttt{friend\_sigma\_div\_nine}, \texttt{friend\_not\_div\_27\_sigma}): using explicit bounds on $2025 = 3^4 \cdot 5^2$ ($5\,\sigma(2025) = 18{,}755 > 18{,}225 = 9\cdot 2025$) and $38025 = 3^2 \cdot 5^2 \cdot 13^2$ ($5\,\sigma(38025) = 368{,}745 > 342{,}225 = 9\cdot 38025$), every friend satisfies $3 \nmid N$, smallest prime factor $p_{\min}(N) = 5$, and $v_3(\sigma(N)) = 2$.
+  \item \textbf{Zero-Zsigmondy existence of $q \ge 31$} (\texttt{friend\_has\_prime\_one\_mod\_three}, \texttt{friend\_has\_prime\_ge\_31}, \texttt{friend\_omega\_ge\_6}): writing $v_5(N) = 2a$, if $3 \mid (2a+1)$ then $\sigma(5^2) = 31 \mid \sigma(5^{2a}) \mid \sigma(N)$, and $\gcd(31, 9) = 1$ gives $31 \mid N$. Otherwise $3 \nmid (2a+1)$, so $3 \nmid \sigma(5^{2a})$ and $3 \mid \sigma(N)$ requires a prime $p_0 \equiv 1 \pmod 3$ in $N$; meanwhile every prime divisor $p \mid \sigma(5^{2a})$ divides $N$ ($\gcd(\sigma(5^{2a}), 15) = 1$) and satisfies $\ord_p(5) \mid (2a+1)$. Checking orders for $p \in \{7, 11, 13, 17, 19, 23, 29\}$ (orders $6, 5, 4, 16, 9, 22, 14$) without invoking Zsigmondy's general theorem~\cite{zsigmondy1892theorie} rules out even orders $\{6,4,16,22,14\}$ for odd $2a+1$ and $\ord_{19}(5) = 9$ for $3 \nmid (2a+1)$, while $p = 11$ ($\ord_{11}(5) = 5$) forces $5 \mid (2a+1) \implies \sigma(5^4) = 781 = 11 \cdot 71 \mid \sigma(5^{2a})$, giving $71 \mid N$; hence $N$ possesses a prime factor $q \ge 31$. Combining this with Ward's five-prime ceiling $\frac{5}{4}\cdot\frac{7}{6}\cdot\frac{11}{10}\cdot\frac{13}{12}\cdot\frac{31}{30} = \frac{31031}{17280} < \frac{9}{5}$ yields $\omega(N) \ge 6$ (\texttt{friend\_omega\_ge\_6}).
+  \item \textbf{Exact $2$-adic and $5$-witness structure} (\texttt{friend\_sigma\_mod\_8}, \texttt{friend\_has\_prime\_one\_mod\_ten}, \texttt{friend\_has\_fourth\_power}): since $N$ is an odd square, $N \equiv 1 \pmod 8$, forcing $\sigma(N) \equiv 5 \pmod 8$. Furthermore, $5 \mid \sigma(N)$ requires a prime $r \equiv 1 \pmod{10}$ with $r^4 \mid N$ (in particular $r \ge 11$).
+\end{itemize}
+
+\subsection{Modular Parity Laws, Infinite-Family Obstructions, and Smoothness}
+
+In \texttt{Solitary10/Advanced.lean} ($551$ lines, 16 theorems), we prove a family of modular and multiplicative obstructions valid across all $\omega(N)$:
+\begin{theorem}[$2$-adic geometric-sum parity]
+For every odd prime $p$ and $a \in \N$ (\texttt{sigma\_prime\_pow\_even\_mod\_8} and \texttt{sigma\_prime\_pow\_even\_mod\_4}),
+\[
+  \sigma(p^{2a}) \equiv 1 + a(p + 1) \pmod 8,
+\]
+and consequently $\sigma(p^{2a}) \equiv 3 \pmod 4$ if and only if $p \equiv 1 \pmod 4$ and $a$ is odd; otherwise $\sigma(p^{2a}) \equiv 1 \pmod 4$.
+\end{theorem}
+\noindent Because $\sigma(N) \equiv 5 \equiv 1 \pmod 4$, whenever $a_5 = \tfrac{1}{2}v_5(N)$ is odd (for instance $v_5(N) \equiv 2 \pmod 4$), the number of odd primes $p > 5$ with $p \equiv 1 \pmod 4$ and $a_p$ odd must be odd (\texttt{friend\_five\_partner\_mod\_4}), so no friend of $10$ can have all remaining prime factors congruent to $3 \pmod 4$ (\texttt{friend\_impossible\_all\_3mod4\_when\_a5\_odd}). Independently, formalizing Mandal's $r^4 \mid N$ guarantee ($r \ge 11$) alongside $\omega \ge 6$ and $q \ge 31$ yields \texttt{friend\_ge\_improved\_bound}: $N \ge 11^2 (5\cdot 7\cdot 11\cdot 13\cdot 17\cdot 31)^2 = 841{,}811{,}325{,}580{,}225 \approx 8.418 \times 10^{14}$. Finally, \texttt{friend\_max\_prime\_sigma\_smooth} proves that for the largest prime factor $P_{\max}$ of $N$ (with $v = v_{P_{\max}}(N)$), $\sigma(P_{\max}^{v})$ must factor completely into primes $< P_{\max}$ belonging to $\supp(N) \cup \{3\}$ (with $3$ up to $3^2$), highlighting why self-folding primes (such as $67^2+67+1 = 3 \cdot 7^2 \cdot 31$ and $79^2+79+1 = 3 \cdot 7^2 \cdot 43$) bypass $P_{\max}$-smoothness obstructions.
+
+\section{Kernel-Checked Refutation Certificates for $\omega(N) \ge 8$}
+\label{sec:lean_certs}
+
+Exhaustive case analyses with hundreds of branch-and-bound leaves cannot be proved cleanly via monolithic tactic scripts without brittle proof engineering. Instead, we adopt a \emph{proof-carrying certificate} design~\cite{pratt1975every,demoura2021lean4}: an untrusted Rust search exports a compact tree certificate, and a verified deterministic checker inside Lean~4 inspects it in kernel reduction via \texttt{by decide} (never \texttt{native\_decide}, keeping the compiler outside the trusted computing base).
+
+\subsection{Certificate State, Syntax, and Checker Semantics}
+
+In \texttt{Solitary10/Certificate.lean} ($4{,}976$ lines, 115 theorems), a search node is represented by \texttt{CertState}:
+\begin{itemize}[leftmargin=*]
+  \item \texttt{targetOmega}: fixed distinct prime count $\omega(N)$;
+  \item \texttt{fixed}, \texttt{free}: association lists of prime-exponent pairs $(p, e)$ where either $v_p(N) = e$ is fixed or $v_p(N) \ge e$ is a lower bound;
+  \item \texttt{cursor}: odd integer $\ge 7$ lower-bounding every unknown prime $p \mid N$;
+  \item \texttt{e5}, \texttt{v3Fixed}, \texttt{v5Fixed}, \texttt{mod8Fixed}: tracked $v_5(N)$ and cumulative contributions of \texttt{fixed} primes $p \neq 5$ to $v_3(\sigma(N))$, $v_5(\sigma(N))$, and $\sigma(N) \bmod 8$;
+  \item \texttt{forbidV5}: primes $w$ proved to satisfy $5 \nmid \sigma(w^{v_w(N)})$.
+\end{itemize}
+A state invariant \texttt{StateValid N st} encodes that \texttt{N} is a valid friend of $10$ matching \texttt{targetOmega}, \texttt{fixed}, \texttt{free}, \texttt{cursor}, counters, and \texttt{forbidV5}, with pairwise distinct known keys. Lemma \texttt{rootStateValid} constructs \texttt{StateValid N (rootState k e5)} whenever \texttt{IsFriendOf10 N}, \texttt{(factorList N).length = k}, and \texttt{vp 5 N = e5}.
+
+The certificate AST \texttt{CertTree} comprises 17 constructors, backed by Pratt primality certificates~\cite{pratt1975every} (\texttt{PrattCert}, verifying $g^{p-1} \equiv 1 \pmod p$ and $g^{(p-1)/q_i} \not\equiv 1 \pmod p$ across a complete prime factorization of $p - 1$ via recursive witness trees with decidable \texttt{Nodup} checks) and five order-refutation witnesses (\texttt{OrderReason}):
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Exact rational bounds:} \texttt{ubPrune} verifies $5\prod \sigma_{\mathrm{ub}} \le 9\prod N_{\mathrm{ub}}$---with strict inequality $<$ when no \texttt{free} or remaining slots exist---where a \texttt{fixed} pair $(p,e)$ contributes exact $(\sigma(p^e), p^e)$, while every \texttt{free} $(p,e)$ and each unused slot $\ge \texttt{cursor}$ (supplied by certified prime or composite-divisibility witnesses) contributes the strict asymptotic ceiling $(p, p-1)$ (making $\le$ sufficient whenever any free or unfixed slot exists, since $\sigma(p^e)/p^e < p/(p-1)$). Dually, \texttt{lbPrune} verifies $5\prod \sigma(p^e) > 9\prod p^e$ over fixed/free lower bounds.
+  \item \textbf{Modular pruning:} \texttt{v3Overflow} ($v_3 > 2$), \texttt{v3Missing} ($v_3 < 2$ when no prime $\equiv 1 \pmod 3$ remains or can appear), \texttt{v5Overflow} ($v_5 > e_5 - 1$), \texttt{v5Missing} ($v_5 < e_5 - 1$ accounting for \texttt{forbidV5}), \texttt{mod4Prune} and \texttt{mod8Prune} (all primes fixed with product $\not\equiv 1 \pmod 4$ or $\not\equiv 5 \pmod 8$).
+  \item \textbf{Forced cyclotomic extraction and order closure:} \texttt{forceFactor} (extracting a Pratt-certified prime $q \mid \sigma(p^e)$ into \texttt{free} with lower bound $2$), \texttt{forceOverflow} (contradicting \texttt{cursor} or \texttt{targetOmega}), and \texttt{orderRefute} (exhausting all odd geometric-series periods $d = v_p(N)+1$ modulo each allowed prime $q \in \{3\} \cup\, \supp(N)$ using either \texttt{self} for $\gcd(p, \sigma(p^{d-1})) = 1$, \texttt{v3Exhausted}, \texttt{v5Exhausted}, \texttt{evenPeriod}, or \texttt{oddOrderEscape}, where an odd order $d_q = \ord_q(p)$ forces $\sigma(p^{d_q-1})$ to introduce a prime outside $\{3\} \cup \supp(N)$).
+  \item \textbf{Branching and interval tightening:} \texttt{splitFree} ($v_p(N) = e$ vs $v_p(N) \ge e+2$), \texttt{branchPrime} (splitting the next unknown prime across \texttt{cursor}..$\texttt{cap}$ with explicit composite witnesses below \texttt{cap} and an upper-bound tail), \texttt{v5SplitForce} and \texttt{v5SplitOverflow} (branching $5 \mid \sigma(w^{v_w(N)})$ on $w \equiv 1 \pmod 5$ via verified $\Phi_5(w)/5$ factors), \texttt{lbCursorBump} (raising \texttt{cursor} by proving smaller prime choices overshoot $9/5$), and \texttt{branchPrime5} (restricting unknown prime enumeration to $p \equiv 1 \pmod{10}$ via \texttt{Witness5} when the last remaining unknown prime must supply $5 \mid \sigma(N)$).
+\end{enumerate}
+
+The main soundness theorem \texttt{checkCert\_sound}, proved by strong induction on \texttt{certTreeSize t}, states:
+\[
+  \texttt{IsFriendOf10 N} \to \texttt{StateValid N st} \to \texttt{checkCert st t = true} \to \texttt{False}.
+\]
+Inside \texttt{Certificate.lean}, we also verify an $O(\log e)$ exponentiation-by-squaring helper \texttt{sigmaPowFast} proved equal to \texttt{sigma (p\string^e)} as well as \texttt{vpFast} and a Fermat-based Zsigmondy-free bound $v_5(N) - 1 \le c_5(c_5 - 1)$, where $c_5 = \omega(N) - 1$ counts the non-$5$ prime factors of $N$ (any $q \equiv 1 \pmod 5$ with $5^k \mid (2a_q + 1)$ supplies at most $c_5 - 1$ factors of $5$ because each cyclotomic step $\sigma(q^{5^j-1})$ requires an odd-order prime witness in $N \setminus \{q\}$, justifying the finite range $v_5(N) \in \{2,4,\dots,20\}$ for $\omega = 6$ and $\{2,4,\dots,30\}$ for $\omega = 7$).
+
+\subsection{Sharded Certificates and Formal Proof of $\omega(N) \ge 8$}
+
+Using \texttt{solitary10 {-}{-}export-lean-cert}, we generate Lean certificate modules:
+\begin{itemize}[leftmargin=*]
+  \item \texttt{CertOmega6.lean}: $5{,}691$ bytes covering $e_5 \in \{2,4,\dots,20\}$ across $10$ theorems (\texttt{check\_omega6\_e2} through \texttt{check\_omega6\_e20}), containing $89$ \texttt{CertTree} nodes and $18$ \texttt{PrattCert.pratt} primality nodes.
+  \item \texttt{CertOmega7*.lean}: $167{,}492$ bytes sharded across six parallel Lake compilation units (\texttt{CertOmega7E2}, \texttt{E4}, \texttt{E6}, \texttt{E10}, \texttt{E12}, and \texttt{CertOmega7Rest}---which covers $e_5 = 8$ alongside $e_5 \in \{14,16,\dots,30\}$---all imported by \texttt{CertOmega7.lean}) spanning all 15 even exponents $e_5 \in \{2,4,\dots,30\}$, containing $1{,}155$ \texttt{CertTree} nodes and $1{,}232$ \texttt{PrattCert.pratt} nodes.
+\end{itemize}
+Because Lean~4's kernel reducer checks the 17-constructor AST without domain-specific fast paths such as two-slot $\Phi_5$-window filtering or $\bmod\,25/125$ accounting, the exported proof trees use more nodes than our fastest Rust search ($89$ vs.\ $13$ at $\omega = 6$; $1{,}155$ vs.\ $250$ at $\omega = 7$). In \texttt{Solitary10/OmegaEight.lean} ($253$ lines, 4 theorems), combining \texttt{friend\_omega\_ge\_6} with \texttt{checkCert\_sound} proves \texttt{friend\_omega\_ne\_6}, \texttt{friend\_omega\_ne\_7}, \texttt{friend\_omega\_ge\_8} ($\omega(N) \ge 8$), and \texttt{friend\_ge\_omega8\_bound} ($N \ge 160{,}759{,}867{,}034{,}729{,}988{,}025 \approx 1.608 \times 10^{20}$). We deferred $\omega = 8$ from in-kernel reduction: at $\omega = 8$, the AST size grows by more than an order of magnitude even with compact witnesses, pushing deterministic \texttt{by decide} reduction memory and heartbeats beyond comfortable single-workstation limits.
+
+\section{High-Performance Multi-Core Rust Certification and Record Bounds}
+\label{sec:rust}
+
+Our zero-dependency Rust crate (\texttt{rust\_certifier/}, compiled with \texttt{RUSTFLAGS="-D warnings"}) implements an exact multi-threaded branch-and-bound certifier without external crates, relying solely on \texttt{std::thread}, \texttt{Mutex}/\texttt{Condvar} work-stealing, and atomic JSON checkpoint/resume. All unit tests (\texttt{28/28}) pass cleanly under release optimization in $3.16\,\mathrm{s}$.
+
+\subsection{Architecture, Primality Soundness, and Algorithmic Optimizations}
+
+Several arithmetic and pruning engineering choices govern throughput and soundness:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Deterministic primality at every scale (\texttt{arith.rs}):} For $n < 4 \times 10^6$, lookup hits a precomputed sieve table. For $4 \times 10^6 \le n < 2^{64}$, \texttt{is\_prime\_u64} uses 64-bit Montgomery multiplication (\texttt{Mont64}) with a division-free base-$2$ fast path and Sinclair's deterministic $7$-base Miller--Rabin set $\{2, 325, 9375, 28178, 450775, 9780504, 1795265022\}$~\cite{sinclair2011deterministic}. For $2^{64} \le n < \mathrm{SW\_LIMIT} = 3{,}317{,}044{,}064{,}679{,}887{,}385{,}961{,}981 \approx 3.317 \times 10^{24}$, 128-bit Montgomery arithmetic (using $128 \times 128 \to 256$-bit widening intermediate products) executes deterministic Miller--Rabin across the 15 prime bases $\{2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47\}$, which strictly encompasses Sorenson and Webster's 13-base bound $\psi_{13}$~\cite{sorenson2017deterministic}. Any prime candidate with $n \ge \mathrm{SW\_LIMIT}$ requires a deterministic single-base Lucas/Pratt certificate; uncertified overflow increments \texttt{LARGE\_PRIMES\_UNPROVED}, which flows into \texttt{uncertified\_leaves} and is asserted zero at exit.
+  \item \textbf{Exact rational bounds with conservative \texttt{f64} fast paths (\texttt{bigint.rs}, \texttt{certifier.rs}):} Arbitrary-precision rationals (\texttt{BigRat} over 32-bit-limb \texttt{BigUint}) certify exact comparisons against $9/5$. Before allocating \texttt{BigUint}, \texttt{fast\_ub\_f64} and \texttt{fast\_lb\_f64} compute IEEE-754 bounds; only finite values outside the conservative uncertainty band $[1.8(1 - 10^{-12}),\, 1.8(1 + 10^{-12})]$ shortcut to exact decisions, while borderline cases, non-finite/\texttt{NaN} values, and free primes $p > 2^{50}$ fall back unconditionally to \texttt{BigRat}.
+  \item \textbf{Zsigmondy $\bmod\,5/25/125$ and binary $5$-witness splitting:} By the Lifting-the-Exponent Lemma, for any prime $q \equiv 1 \pmod 5$ we have $v_5(\sigma(q^{2a_q})) = v_5(2a_q + 1)$. Beyond tracking cumulative $v_5(\sigma(N))$ against $e_5 - 1$, \texttt{min\_new\_1mod5} tracks existing primes congruent to $1 \pmod{25}$ ($c_{25}$) and $1 \pmod{125}$ ($c_{125}$): whenever a prime $q \equiv 1 \pmod 5$ contributes $k \ge 2$ to $v_5(\sigma(N))$, the pairwise coprime cyclotomic quotients $\Phi_{5^j}(q)/5 > 1$ ($2 \le j \le k$) force $k - 1$ distinct primes $\equiv 1 \pmod{25}$ (and $k - 2$ primes $\equiv 1 \pmod{125}$ when $k \ge 3$) in $N \setminus \{q\}$. Accordingly, in an intermediate state with $d$ remaining unassigned slots (each potentially congruent to $1 \pmod{125}$), each $1 \pmod 5$ prime's contribution is capped at $\min(c_5 - 1,\, 1 + c_{25} + d - \mathbf{1}_{q \equiv 1 \pmod{25}},\, 2 + c_{125} + d - \mathbf{1}_{q \equiv 1 \pmod{125}})$, forcing $p \equiv 1 \pmod{125}$ on the last partner only when the pigeonhole deficit cannot be met without a $k \ge 3$ witness (stepping candidates by $250$). At $\texttt{rem} = 2$ with a single free $1 \pmod 5$ prime $w$, binary branching splits \texttt{forbid\_v5} vs.\ \texttt{forced\_v5}, immediately eliminating $10\,\mathrm{s}$ stalls such as $w = 101{,}921$.
+  \item \textbf{Two-slot $\Phi_5$ window filter and pole-prefix splitting:} At $\texttt{rem} = 2$, \texttt{Rem2WindowFilter::new} computes the prefix abundancy residual $9\cdot\mathrm{den} - 5\cdot\mathrm{num}$ in exact \texttt{BigUint} arithmetic before converting to \texttt{f64}---eliminating prefix catastrophic cancellation near Egyptian-fraction poles---and then checks the partner interval $[q_{\mathrm{lo}}, q_{\mathrm{hi}}]$ for each candidate $p_8$ using conservative $10^{-14}$ / $4\times 10^{-16}$ IEEE-754 margins to reject empty prime windows before invoking primality testing. On Egyptian-fraction near-pole branches where the generic \texttt{rem = 2} case-$A$ split begins above \texttt{eff\_cursor}, we bisect out the prefix $[ \texttt{eff\_cursor}, \texttt{eff\_case\_a} )$ and apply free-exponent gap tightening (\texttt{min\_split\_bits <= 72.0} and \texttt{cap\_span > 1\_000\_000}) to collapse rational slack.
+  \item \textbf{Work-stealing concurrency and pre-factorization magnitude guards:} A 12-thread \texttt{WorkPool} executes dynamic depth-stealing on expanded subtrees while flushing atomic JSON checkpoints (\texttt{CheckpointFile}) every $10\,\mathrm{s}$. For magnitude-bounded certification (\texttt{{-}{-}certify-magnitude}), \texttt{apply\_fix\_prime} checks \texttt{exceeds\_magnitude\_bound}---multiplying currently fixed prime powers by the minimal squares of all remaining unfixed slots---right after enforcing $O(1)$ valuation bounds and \emph{before} constructing or factoring $\sigma(p^e)$. At $\omega \ge 10$ and $e_5 \ge 56$, this minimal completion already exceeds $5^{56}(7\cdot 11\cdots 37)^2 \approx 8.45 \times 10^{61} > 10^{57}$, pruning $> 128$-bit cofactor roots prior to cofactorization.
+\end{itemize}
+
+\subsection{Reproducing $\omega(N) \ge 10$ in 3.76 Seconds}
+
+Table~\ref{tab:omega9_bench} details our 12-core certification of $\omega(N) \le 9$ from \texttt{results/certify\_omega9\_fast.txt} on the final release binary. Total wall time is $3.763\,\mathrm{s}$ across $579{,}702$ visited nodes, with \texttt{uncertified\_leaves = 0}, \texttt{solutions\_found = 0}, and \texttt{large\_primes\_unproved = 0}. Compared to Thackeray's $\sim 25\mathrm{h}$ single-thread benchmark~\cite{thackeray2024solitary}, this achieves an $\approx 24{,}000\times$ reduction in wall-clock time (and $\approx 2{,}000\times$ in total CPU core-seconds).
+
+\begin{table}[t]
+\centering
+\caption{Complete 12-core Rust certification of $\omega(N) \le 9$ (\texttt{solitary10 {-}{-}certify-omega 9}, \texttt{results/certify\_omega9\_fast.txt}). All runs have \texttt{uncert = 0}, \texttt{sol = 0}, \texttt{large\_primes\_unproved = 0}. \texttt{Nodes} counts expanded recursion states, whereas \texttt{Pruned Cap} also counts candidate rejections inside inner loops; \texttt{Total} wall time ($3.763\,\mathrm{s}$) reflects the dominant $\omega = 9$ pass (individual row sum $3.781\,\mathrm{s}$).}
+\label{tab:omega9_bench}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$\omega$ & Nodes & Pruned UB & Pruned LB & Pruned $v_5$ & Pruned Cap & Wall Time \\
+\midrule
+$1\dots 5$ & $0$ & $0$ & $0$ & $1$ & $0$ & $0.000\,\mathrm{s}$ \\
+$6$ & $13$ & $1$ & $0$ & $0$ & $9$ & $0.001\,\mathrm{s}$ \\
+$7$ & $250$ & $5$ & $10$ & $16$ & $88$ & $0.002\,\mathrm{s}$ \\
+$8$ & $6{,}553$ & $83$ & $241$ & $410$ & $5{,}033$ & $0.015\,\mathrm{s}$ \\
+$9$ & $572{,}886$ & $6{,}524$ & $3{,}827$ & $27{,}151$ & $80{,}565{,}443$ & $3.763\,\mathrm{s}$ \\
+\midrule
+\textbf{Total $\le 9$} & $\mathbf{579{,}702}$ & $\mathbf{6{,}613}$ & $\mathbf{4{,}078}$ & $\mathbf{27{,}578}$ & $\mathbf{80{,}570{,}573}$ & $\mathbf{3.763\,\mathrm{s}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unconditional World-Record Magnitude Lower Bound: $N > 10^{57}$}
+
+Every friend of $10$ is an odd square with least prime factor $p_1 = 5$, even exponents $v_{p_i}(N) \ge 2$, and at least one prime $r \ge 11$ dividing $N$ to the fourth power ($r^4 \mid N$)~\cite{chatterjee2024friends10}. Letting $5 = p_1 < p_2 < \dots < p_M$ denote the first $M$ primes $\ge 5$, any friend with $\omega(N) \ge M$ necessarily satisfies
+\begin{equation}
+\label{eq:tail_lb}
+N \;\ge\; 11^2 \prod_{i=1}^{M} p_i^2
+\end{equation}
+(since if $r = q_j \ge 11$ is among the smallest $M$ prime factors $q_1 < \dots < q_M$ of $N$, then $r^4 = r^2 \cdot q_j^2 \ge 11^2 q_j^2 \ge 11^2 p_j^2$, while otherwise an extra prime factor $\ge p_{M+1} > 11$ supplies $> 11^2$). Specifically, for $M = 19$ ($p_{19} = 73$, the 19th prime $\ge 5$ and 21st prime overall), exact integer evaluation gives
+\[\begin{aligned}
+  11^2 \prod_{i=1}^{19} p_i^2 &= 5{,}575{,}770{,}352{,}437{,}164{,}555{,}307{,}208{,}235{,}572{,}922{,}334{,}101{,}742{,}414{,}066{,}086{,}493{,}025 \\
+  &\approx 5.576 \times 10^{57} > 10^{57}.
+\end{aligned}\]
+
+Therefore, proving $N > 10^{57}$ unconditionally reduces to two finite verifications:
+\begin{enumerate}
+  \item Exhaustive exclusion of $\omega(N) \le 9$ (established in Table~\ref{tab:omega9_bench} in $3.763\,\mathrm{s}$).
+  \item Magnitude-bounded exclusion of $N \le 10^{57}$ across $\omega \in \{10, \dots, 18\}$, pruning any subtree whose minimal square/fourth-power product already exceeds $10^{57}$.
+\end{enumerate}
+
+Why is a magnitude-bounded search orders of magnitude faster than unconstrained $\omega$-certification? As shown in Section~\ref{subsec:omega10_11}, unconstrained search spends nearly all time on low-prime greedy Egyptian-fraction poles whose tiny abundancy deficits force huge primes and/or high exponents (e.g., $7^{20}\cdot 11^{16}\cdot 13^{16} > 10^{51}$); all such branches are pruned near the root under $N \le 10^{57}$. Table~\ref{tab:mag_escalation} and Table~\ref{tab:mag57_breakdown} document our incremental magnitude certifications from $10^{43}$ up to $10^{57}$, all verified with zero uncertified leaves, zero unproved large primes, and zero solutions found. Combined with Table~\ref{tab:omega9_bench}, this establishes unconditionally in $3.763 + 10.556 = 14.319\,\mathrm{s}$ that any friend of $10$ satisfies $N > 10^{57}$, surpassing Fifka's $N > 10^{38}$ lower bound by 19 orders of magnitude.
+
+\begin{table}[t]
+\centering
+\caption{Escalation of unconditional magnitude certifications beating $N > 10^{38}$. Every row finished with \texttt{uncert = 0}, \texttt{sol = 0}, and \texttt{large\_primes\_unproved = 0}.}
+\label{tab:mag_escalation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrl@{}}
+\toprule
+Bound & Tail Analytically Forced & $\omega$ Tested & Total Nodes & Pruned Mag. & Wall Time & Log File \\
+\midrule
+$N > 10^{43}$ & $\omega \ge 15$ ($1.243 \times 10^{43}$) & $10\dots 14$ & $232{,}126$ & $19{,}336$ & $0.481\,\mathrm{s}$ & \texttt{certify\_magnitude\_43.txt} \\
+$N > 10^{46}$ & $\omega \ge 16$ ($4.624 \times 10^{46}$) & $10\dots 15$ & $461{,}176$ & $40{,}295$ & $0.896\,\mathrm{s}$ & \texttt{certify\_magnitude\_46.txt} \\
+$N > 10^{50}$ & $\omega \ge 17$ ($2.076 \times 10^{50}$) & $10\dots 16$ & $1{,}087{,}257$ & $75{,}182$ & $2.389\,\mathrm{s}$ & \texttt{certify\_magnitude\_50.txt} \\
+$N > 10^{54}$ & $\omega \ge 18$ ($1.046 \times 10^{54}$) & $10\dots 17$ & $2{,}388{,}895$ & $138{,}691$ & $5.565\,\mathrm{s}$ & \texttt{certify\_magnitude\_54.txt} \\
+$\boldsymbol{N > 10^{57}}$ & $\boldsymbol{\omega \ge 19}$ ($\boldsymbol{5.576 \times 10^{57}}$) & $\boldsymbol{10\dots 18}$ & $\mathbf{4{,}087{,}746}$ & $\mathbf{176{,}731}$ & $\mathbf{10.556\,\mathrm{s}}$ & \texttt{certify\_magnitude\_57.txt} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Per-$\omega$ breakdown for \texttt{{-}{-}certify-magnitude 57 10 18} (\texttt{results/certify\_magnitude\_57.txt}). Across all rows, \texttt{uncert = 0} and \texttt{sol = 0}. \texttt{Nodes} counts expanded recursion states, whereas \texttt{Pruned Cap} and \texttt{Pruned Mag.} also count inner-loop candidate rejections and preamble work-unit root prunings prior to expansion.}
+\label{tab:mag57_breakdown}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$\omega$ & Work Units & Nodes & Pruned Forced & Pruned Cap & Pruned Mag. & Time \\
+\midrule
+$10$ & $544$ & $103{,}456$ & $22{,}723$ & $49{,}777$ & $6{,}175$ & $0.178\,\mathrm{s}$ \\
+$11$ & $809$ & $236{,}474$ & $56{,}316$ & $114{,}446$ & $19{,}162$ & $0.415\,\mathrm{s}$ \\
+$12$ & $1{,}073$ & $413{,}209$ & $105{,}162$ & $200{,}145$ & $30{,}116$ & $0.838\,\mathrm{s}$ \\
+$13$ & $1{,}350$ & $626{,}741$ & $207{,}480$ & $305{,}177$ & $36{,}940$ & $1.415\,\mathrm{s}$ \\
+$14$ & $1{,}481$ & $967{,}251$ & $395{,}179$ & $449{,}211$ & $36{,}157$ & $2.455\,\mathrm{s}$ \\
+$15$ & $1{,}373$ & $917{,}071$ & $462{,}854$ & $357{,}278$ & $26{,}874$ & $2.607\,\mathrm{s}$ \\
+$16$ & $688$ & $822{,}215$ & $496{,}705$ & $259{,}654$ & $20{,}024$ & $2.640\,\mathrm{s}$ \\
+$17$ & $471$ & $1{,}095$ & $57$ & $64$ & $914$ & $0.005\,\mathrm{s}$ \\
+$18$ & $203$ & $234$ & $1$ & $11$ & $369$ & $0.003\,\mathrm{s}$ \\
+\midrule
+\textbf{Total} & $7{,}992$ & $\mathbf{4{,}087{,}746}$ & $\mathbf{1{,}746{,}477}$ & $\mathbf{1{,}735{,}763}$ & $\mathbf{176{,}731}$ & $\mathbf{10.556\,\mathrm{s}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Checkpointed Evaluation of Unconditional $\omega = 10$ and $\omega = 11$}
+\label{subsec:omega10_11}
+
+Without a magnitude bound, exhaustive $\omega$-certification must visit every Egyptian-fraction accumulation point near $9/5$. Using atomic checkpointing and verified \texttt{{-}{-}resume} recovery:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Unconditional $\omega = 10$ (\texttt{results/checkpoints/omega\_10.json}, \texttt{certify\_omega10\_status.txt}):} Completed $386/562$ preamble work units ($68.7\%$) across $7{,}361{,}317$ nodes with \texttt{uncertified\_leaves = 0} and \texttt{solutions\_found = 0}, verified resumable via \texttt{{-}{-}resume}. We intentionally leave $\omega = 10$ as a partial checkpoint rather than running for hours because Unit~0 ($\{5: \text{Fixed}(2), 7, 11, 13\}$) descends onto the greedy Egyptian-fraction pole
+  \[
+    \frac{31}{25}\cdot\frac{7}{6}\cdot\frac{11}{10}\cdot\frac{13}{12}\cdot\frac{31}{30}\cdot\frac{97}{96}\cdot\frac{52453}{52452} \approx \frac{9}{5} - 7.78 \times 10^{-8},
+  \]
+  combining fixed $I(5^2) = 31/25$ with the free-prime ceilings $p/(p-1)$ for $\{7, 11, 13, 31, 97, 52453\}$, leaving $\texttt{rem} = 3$ slots with $\texttt{eff\_cursor} = 23{,}119{,}622$ and $\texttt{cap} = 69{,}358{,}841$ ($\sim 2.7 \times 10^6$ prime choices of $p_8$; typical mid-range $p_8$ choices spawn $[4\times 10^7, 8\times 10^7]$ two-slot windows, widening further as $p_8 \to \texttt{eff\_cursor}^+$, unless inverted to enumerate $v_3$/$v_5$ witnesses first). Consequently, our independent unconditional $\omega$-count certification stands rigorously at $\omega(N) \ge 10$, while Fifka's PARI/GP proof~\cite{fifka2026ten} stands at $\omega(N) \ge 11$.
+  \item \textbf{Feasibility of $\omega = 11$ (\texttt{results/checkpoints/omega\_11.json}, \texttt{certify\_omega11.txt}):} A $75\,\mathrm{s}$ probe completed $23/983$ units ($2.3\%$) across $3{,}027{,}955$ nodes ($\approx 0.04$--$0.05\mathrm{M}\,\text{nodes/s}$) with \texttt{solutions\_found = 0} and verified $15\,\mathrm{s}$ \texttt{{-}{-}resume} reload, but revealed two structural bottlenecks for unconstrained $\omega = 11$: (i) extreme skew on low-$e_5$ Egyptian poles at $\texttt{rem} \in \{3,4\}$, and (ii) four high-$e_5$ preamble roots ($e_5 \ge 56$) whose $(5^{e_5+1}-1)/4$ cofactors exceed $2^{128}$ (\texttt{uncertified\_leaves = 4} in preamble when \texttt{mag = None}). Thus unconditional $\omega = 11$ requires multi-day/cluster budgets plus \texttt{BigUint} cofactorization and witness-first $\texttt{rem} \ge 3$ branching, whereas under $N \le 10^{57}$, $\omega = 11$ finishes completely in $0.415\,\mathrm{s}$ with \texttt{uncert = 0}.
+\end{itemize}
+
+\section{Closed-Graph Counterexample Search ($\omega \ge 11$)}
+\label{sec:graph}
+
+To probe the positive side of the conjecture, our crate includes both a fast single-step candidate sampler (\texttt{hunter.rs}, \texttt{{-}{-}hunt-friends}) and a transitive cyclotomic closed-graph solver (\texttt{graph\_solver.rs}, \texttt{{-}{-}solve-closed-graph}). We call a set of prime powers a \emph{full closure} if $\supp(\sigma(N)) \subseteq \supp(N)$, and a \emph{3-exempt closure} if $3 \nmid N$ and $\supp(\sigma(N)) \setminus \{3\} \subseteq \supp(N)$. In \texttt{results/goal\_rust\_output.txt}:
+\begin{itemize}[leftmargin=*]
+  \item Positive sanity checks confirm recovery of known friendly sets: \texttt{{-}{-}solve-closed-graph} finds full closures $[6, 28, 496]$ ($I=2$) and $[30]$ ($I=12/5$) plus 3-exempt closures $[140, 2480, 6200]$ ($I=12/5$), while \texttt{{-}{-}hunt-friends} matches exact ratios on $(6,28)$, $(12,234)$, $(30,140)$, and $(80,200)$.
+  \item Over source primes $p \le 250{,}000$, the solver precomputes $4{,}804$ smooth prime-power edges ($\sigma(p^e)/3^{v_3}$ supported in primes $q \le 50{,}000$) across $4{,}755$ distinct primes, identifying self-folding examples ($p \in \{67, 79, 137, 149, 163, 181\}$, where $\sigma(p^2)/3^{v_3}$ factors completely into primes $< p$ with $v_3 \le 2$ and $5 \nmid \sigma(p^2)$) while finding zero closed graphs satisfying $I(N) = 9/5$ across $11 \le \omega \le 20$ within the $50{,}000$-smooth target cutoff.
+\end{itemize}
+
+\section{Artifact Reproducibility and Independent Verification}
+\label{sec:repro}
+
+All artifacts reside in the public repository \url{https://github.com/IlDanoxCheSostieneItaliano/solitary-10} and can be re-verified deterministically via the one-click cross-platform runner \texttt{reproduce.py} (or launchers \texttt{run\_windows.bat}, \texttt{run\_macos.command}, \texttt{run\_unix.sh}) using standard toolchains (evaluated on a 12-logical-core x86\_64 Windows workstation, Rust 1.94.1, Lean \texttt{v4.36.0} / Lake \texttt{5.0.0}, Python 3.13.6):
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Lean~4 kernel check:} \texttt{lake build} inside \texttt{lean/} builds all 32 jobs cleanly (0 errors, 0 warnings), verifying \texttt{friend\_omega\_ge\_8} and \texttt{friend\_ge\_omega8\_bound} strictly over standard axioms (\texttt{results/lean\_axioms\_audit.txt}).
+  \item \textbf{Rust compiler \& unit verification:} \texttt{RUSTFLAGS="-D warnings" cargo test {-}{-}release} inside \texttt{rust\_certifier/} executes all $28/28$ unit tests cleanly in $3.16\,\mathrm{s}$ (including Pratt/certificate mirroring for $\omega \in \{6,7\}$, \texttt{Mont64} edge cases, \texttt{Rem2WindowFilter}, pole-prefix splitting, checkpoint round-trips, and high-$\omega$ magnitude guards).
+  \item \textbf{Certification runs:} \texttt{solitary10 {-}{-}certify-omega 9} ($3.763\,\mathrm{s}$), \texttt{solitary10 {-}{-}certify-magnitude 57 10 18} ($10.556\,\mathrm{s}$), and \texttt{solitary10 {-}{-}test-sanity {-}{-}solve-closed-graph} reproduce Tables~\ref{tab:omega9_bench} and~\ref{tab:mag57_breakdown} and Section~\ref{sec:graph}.
+  \item \textbf{Independent exact-arithmetic Python audits:} \texttt{python3 analysis/verify\_and\_audit.py} (or \texttt{py} on Windows) independently checks Lean constants ($2025$, $38025$, Ward's $31031/17280$, $\omega \ge 6$ and $\omega \ge 8$ bounds, $\omega \ge 19$ tail bound $> 10^{57}$, mod-8 identities), and \texttt{python3 analysis/audit\_paper.py} cross-validates every number, label, and BibTeX citation in this manuscript against the repository logs.
+\end{itemize}
+
+\section{Limitations, Theoretical Obstructions, and Future Work}
+\label{sec:limitations}
+
+The Solitary~10 conjecture remains open because local congruences and Archimedean density do not obstruct $I(N) = 9/5$ globally. Indeed, any odd target residue modulo $2^k$ ($k \ge 3$) can be matched by a single auxiliary prime $p \equiv 1 \pmod{2^k}$ ($\sigma(p^{2a}) \equiv 2a+1 \pmod{2^k}$), self-folding primes prevent $P_{\max}$ from forcing divergence, and primes $p \equiv 47 \pmod{120}$ satisfy $v_3(\sigma(p^2)) = v_5(\sigma(p^2)) = 0$ and $\sigma(p^2) \equiv 1 \pmod 8$ with $\sum_{p \equiv 47 \pmod{120}} \log I(p^2) = \infty$. Acting as neutral auxiliary factors appended to any valid local-witness base seed $N_0$ satisfying $v_5(N_0) = 2$, $\sigma(N_0) \equiv 5 \pmod 8$, $v_3(\sigma(N_0)) = 2$, and $v_5(\sigma(N_0)) = 1$ (whose abundancy $I(N_0) < 9/5$ can approach $(31/25)^+$ using sufficiently large witness primes), these neutral primes make admissible values of $I(N)$ under all known local congruence and $\{2,3,5\}$-adic valuation laws dense in $(31/25, \infty)$. Global refutation therefore hinges on the global closure coupling $\supp(\sigma(N)) \setminus \{3\} \subseteq \supp(N)$ together with $5\sigma(N) = 9N$.
+
+Two concrete engineering directions follow directly from this work:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Formalizing $\omega \ge 9$ or $\omega \ge 10$ in Lean~4:} exporting tighter \texttt{Witness5} and $\bmod\,25/125$ certificates inside \texttt{Certificate.lean} would shrink certificate trees toward the $572{,}886$ nodes of our Rust $\omega = 9$ run, while binary or chunked certificate verification could bring $\omega \ge 9$ within kernel-reduction reach.
+  \item \textbf{Witness-first $\texttt{rem} = 3$ branching for $\omega = 10$ and $\omega = 11$:} on pole branches such as $\{5^2, 7, 11, 13, 31, 97, 52453\}$ where all seven known primes satisfy $\texttt{forbid\_v3}$ and $\texttt{forbid\_v5}$, inverting search order at $\texttt{rem} = 3$ to enumerate $\Phi_5$-smooth and $\Phi_3$-smooth witness pairs before scanning the Egyptian curve $1/p_8 + 1/p_9 \approx d$, together with \texttt{BigUint} cofactorization for $e_5 \ge 56$, could collapse unconditional $\omega = 10$ to minutes and bring $\omega = 11$ within workstation reach.
+\end{enumerate}
+
+\paragraph{Disclosure of AI Assistance.}
+Daniele Serini conceived the project, directed the mathematical and software architecture, and verified all outputs. AI coding and reasoning assistants were used as productivity tools during Lean~4 proof engineering, Rust performance optimization, and manuscript drafting and editing. All mathematical claims rely exclusively on independent verification by the Lean~4 type-checking kernel (zero \texttt{sorry}, zero \texttt{native\_decide}, standard axioms only) and reproducible Rust and Python artifacts.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

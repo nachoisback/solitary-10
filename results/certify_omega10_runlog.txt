@@ -1,0 +1,6 @@
+﻿EXITED_NORMALLY=False EXIT_CODE=-1
+--- STDOUT ---
+
+--- STDERR ---
+  [resume omega=10] loaded checkpoint ..\results\checkpoints\omega_10.json (386/562 units done, nodes=7361317)
+

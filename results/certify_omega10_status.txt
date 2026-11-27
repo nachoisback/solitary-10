@@ -1,0 +1,29 @@
+# Unconditional Certification Status: omega = 10
+
+- Checkpoint file: results/checkpoints/omega_10.json
+- Resume check command: solitary10.exe --certify-omega-single 10 --checkpoint ..\results\checkpoints\omega_10.json --resume
+- Resume verification (results/certify_omega10_runlog.txt):
+  [resume omega=10] loaded checkpoint ..\results\checkpoints\omega_10.json (386/562 units done, nodes=7361317)
+- Status: PARTIAL CHECKPOINT (NOT 100% CERTIFIED)
+- Units completed: 386 / 562 (68.7%)
+- Nodes visited (in completed units): 7361317
+- Pruning breakdown across completed units:
+  - pruned_upper_bound: 88722
+  - pruned_lower_bound: 27132
+  - pruned_v3: 4176
+  - pruned_v5: 1286632
+  - pruned_mod8: 500
+  - pruned_forced_overflow: 617015
+  - pruned_order_closure: 42004
+  - pruned_prime_cap: 1048128407
+  - pruned_magnitude: 0
+  - uncertified_leaves: 0
+  - solutions_found: 0
+- Principal obstruction preventing rapid 100% completion on 12 cores:
+  Unit 0 ({5: Fixed(2), 7, 11, 13}) reaches the greedy Egyptian-fraction near-pole
+  {5:2, 7, 11, 13, 31, 97, 52453}, where rem = 3 remaining prime slots have
+  eff_cursor = 23,119,622 and prime cap = 69,358,841 (~2.7M candidate p_8 choices,
+  each spawning a rem = 2 search over [~40M..~80M]).
+  Conversely, under magnitude bounds N <= 10^57, omega = 10 completes in 0.178s
+  (103,456 nodes, 6,175 magnitude prunes, uncert = 0) because high-exponent poles
+  such as {5:2, 7^20, 11^16, 13^16, 31^12, 97^10, 52453^4} far exceed 10^57.

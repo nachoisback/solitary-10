@@ -1,0 +1,21 @@
+name: Verify Solitary 10 Proofs & Certifications
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run full Lean 4, Rust, and Python verification
+        run: python3 reproduce.py --install

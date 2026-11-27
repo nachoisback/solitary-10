@@ -1,0 +1,19 @@
+{
+  "target_omega": 11,
+  "exp10": null,
+  "completed_units": [5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
+  "stats": {
+    "nodes_visited": 3027955,
+    "pruned_upper_bound": 20396,
+    "pruned_lower_bound": 20643,
+    "pruned_v3": 1285,
+    "pruned_v5": 11177,
+    "pruned_mod8": 35,
+    "pruned_forced_overflow": 669291,
+    "pruned_order_closure": 50060,
+    "pruned_prime_cap": 7316270,
+    "pruned_magnitude": 0,
+    "uncertified_leaves": 4,
+    "solutions_found": 0
+  }
+}

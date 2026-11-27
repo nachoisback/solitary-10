@@ -1,0 +1,40 @@
+# Feasibility Study: omega = 11 (`omega(N) >= 12` Certification)
+
+- Command: solitary10.exe --certify-omega-single 11 --checkpoint ..\results\checkpoints\omega_11.json
+- Checkpoint file: results/checkpoints/omega_11.json
+- Probe wall-clock budget: 75s initial run + 15s --resume verification
+- Resume verification (results/certify_omega11_resumelog.txt):
+  [resume omega=11] loaded checkpoint ..\results\checkpoints\omega_11.json (23/983 units done, nodes=3027955)
+- Status: PARTIAL FEASIBILITY PROBE ONLY (NOT 100% CERTIFIED)
+- Progress in 75s run:
+  - Completed units: 23 / 983 (2.3%) in 68.5s checkpoint flush
+  - Nodes visited across completed units: 3027955
+  - Throughput on initial units: 0.04M - 0.05M nodes/sec
+  - Pruning breakdown in completed portion:
+    - pruned_upper_bound: 20396
+    - pruned_lower_bound: 20643
+    - pruned_v3: 1285
+    - pruned_v5: 11177
+    - pruned_mod8: 35
+    - pruned_forced_overflow: 669291
+    - pruned_order_closure: 50060
+    - pruned_prime_cap: 7316270
+    - pruned_magnitude: 0
+    - uncertified_leaves: 4
+    - solutions_found: 0
+- Feasibility Findings (12-core workstation):
+  1. Unconditional high-e_5 cofactorization obstruction: Without a magnitude cutoff
+     (mag = None), omega = 11 allows up to max_c5 <= 10 primes == 1 (mod 5), pushing
+     e_5 >= 56 in the preamble; 4 preamble roots produce unfactored (5^{e_5+1}-1)/4
+     cofactors > u128::MAX (3.40e38), hitting uncertified_leaves = 4 in preamble_stats
+     before branch exploration. (When constrained to N <= 10^57, those branches are
+     immediately pruned by magnitude in 0.415s with uncert = 0 across 236,474 nodes.)
+  2. Skewed Egyptian-fraction heavy units: Only 23/983 units (2.3%) finished in ~75s,
+     with throughput dropping to ~0.04M nodes/s on deep prime-cap scans, while the
+     heaviest unit-0 / low-e_5 Egyptian-fraction poles (analogous to and strictly
+     larger than the omega = 10 pole at rem = 3..4) remain uncompleted at LIFO bottom.
+  3. Conclusion: Exhaustive unconditional certification of omega = 11 (proving
+     omega(N) >= 12) is computationally infeasible within single-workstation interactive
+     budgets on 12 cores without BigUint cofactorization for e_5 >= 56 and new
+     witness-first pruning at rem >= 3. By contrast, bounding N <= 10^57 allows
+     complete omega = 10..18 certification in 10.556s total wall time (uncert = 0).

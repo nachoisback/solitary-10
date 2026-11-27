@@ -1,0 +1,19 @@
+# Build & toolchain artifacts
+rust_certifier/target/
+lean/.lake/
+
+# LaTeX build intermediates (keep paper/main.pdf tracked)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.toc
+
+# Python & OS clutter
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,21 @@
+omega =  1 | nodes =          0 | ub =         0 | lb =       0 | v3 =      0 | v5 =      1 | mod8 =      0 | forced =       0 | order =       0 | cap =      0 | mag =       0 | uncert = 0 | sol = 0 | 0.000s
+omega =  2 | nodes =          0 | ub =         0 | lb =       0 | v3 =      0 | v5 =      0 | mod8 =      0 | forced =       0 | order =       0 | cap =      0 | mag =       0 | uncert = 0 | sol = 0 | 0.000s
+omega =  3 | nodes =          0 | ub =         0 | lb =       0 | v3 =      0 | v5 =      0 | mod8 =      0 | forced =       0 | order =       0 | cap =      0 | mag =       0 | uncert = 0 | sol = 0 | 0.000s
+omega =  4 | nodes =          0 | ub =         0 | lb =       0 | v3 =      0 | v5 =      0 | mod8 =      0 | forced =       0 | order =       0 | cap =      0 | mag =       0 | uncert = 0 | sol = 0 | 0.000s
+omega =  5 | nodes =          0 | ub =         0 | lb =       0 | v3 =      0 | v5 =      0 | mod8 =      0 | forced =       0 | order =       0 | cap =      0 | mag =       0 | uncert = 0 | sol = 0 | 0.000s
+omega =  6 | nodes =         13 | ub =         1 | lb =       0 | v3 =      0 | v5 =      0 | mod8 =      0 | forced =       3 | order =       0 | cap =      9 | mag =       0 | uncert = 0 | sol = 0 | 0.001s
+omega =  7 | nodes =        250 | ub =         5 | lb =      10 | v3 =      0 | v5 =     16 | mod8 =      0 | forced =     108 | order =      10 | cap =     88 | mag =       0 | uncert = 0 | sol = 0 | 0.002s
+omega =  8 | nodes =       6553 | ub =        83 | lb =     241 | v3 =      0 | v5 =    410 | mod8 =      6 | forced =    1985 | order =     136 | cap =   5033 | mag =       0 | uncert = 0 | sol = 0 | 0.015s
+  [omega=9] units 18/183 (9.8%), elapsed 0.3s, new_nodes=123034 (0.38M/s)
+  [omega=9] units 36/183 (19.7%), elapsed 0.4s, new_nodes=140953 (0.39M/s)
+  [omega=9] units 54/183 (29.5%), elapsed 0.4s, new_nodes=155106 (0.40M/s)
+  [omega=9] units 72/183 (39.3%), elapsed 0.4s, new_nodes=167028 (0.40M/s)
+  [omega=9] units 90/183 (49.2%), elapsed 0.4s, new_nodes=183452 (0.41M/s)
+  [omega=9] units 108/183 (59.0%), elapsed 0.4s, new_nodes=184883 (0.41M/s)
+  [omega=9] units 126/183 (68.9%), elapsed 0.8s, new_nodes=197041 (0.26M/s)
+  [omega=9] units 144/183 (78.7%), elapsed 0.8s, new_nodes=197399 (0.26M/s)
+  [omega=9] units 162/183 (88.5%), elapsed 0.8s, new_nodes=203515 (0.26M/s)
+  [omega=9] units 180/183 (98.4%), elapsed 0.8s, new_nodes=208493 (0.26M/s)
+  [omega=9] units 183/183 (100.0%), elapsed 3.8s, new_nodes=572829 (0.15M/s)
+omega =  9 | nodes =     572886 | ub =      6524 | lb =    3827 | v3 =    117 | v5 =  27151 | mod8 =     49 | forced =   91921 | order =   16736 | cap = 80565443 | mag =       0 | uncert = 0 | sol = 0 | 3.763s
+SUMMARY omega <= 9: total_nodes=579702, uncertified_leaves=0, solutions_found=0, large_primes_lucas_certified=0, large_primes_unproved=0

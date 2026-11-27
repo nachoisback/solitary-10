@@ -1,0 +1,3 @@
+PASS: paper/main.tex balanced braces/environments/math and 100% refs resolved.
+PASS: 1:1 bidirectional cite <-> references.bib alignment (15/15 keys verified).
+PASS: Exact numerical alignment against Lean 4 + Rust + checkpoint logs; zero overclaim.

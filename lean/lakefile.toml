@@ -1,0 +1,6 @@
+name = "solitary10"
+version = "0.1.0"
+defaultTargets = ["Solitary10"]
+
+[[lean_lib]]
+name = "Solitary10"

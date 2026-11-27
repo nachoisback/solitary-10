@@ -1,0 +1,8 @@
+﻿EXITED_NORMALLY=False EXIT_CODE=-1
+--- STDOUT ---
+
+--- STDERR ---
+  [omega=11] units 11/983 (1.1%), elapsed 10.1s, new_nodes=492354 (0.05M/s)
+  [omega=11] units 13/983 (1.3%), elapsed 20.6s, new_nodes=1043233 (0.05M/s)
+  [omega=11] units 23/983 (2.3%), elapsed 68.5s, new_nodes=3027798 (0.04M/s)
+

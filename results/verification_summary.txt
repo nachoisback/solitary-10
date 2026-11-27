@@ -1,0 +1,19 @@
+=== LEAN 4 CONSTANT & LEMMA VERIFICATION ===
+PASS: sigma(10) = 18, I(10) = 9/5
+PASS: 2025 = 3^4 * 5^2, 5*sigma(2025) = 18755 > 9*2025 = 18225
+PASS: 38025 = 3^2 * 5^2 * 13^2, 5*sigma(38025) = 368745 > 9*38025 = 342225
+PASS: Zero-Zsigmondy orders of 5 mod p (5 < p < 31): {7: 6, 11: 5, 13: 4, 17: 16, 19: 9, 23: 22, 29: 14}
+PASS: Ward 5-prime ceiling = 31031/17280 = 31031/17280 < 9/5
+PASS: Lean unconditional lower bounds = 6957118393225 -> omega>=6 improved 841811325580225 (> 8.41 * 10^14) -> Pillar A omega>=8 bound 160759867034729988025 (> 1.60759 * 10^20)
+PASS: Analytic tail lower bound for omega>=19: 11^2 * prod(p_1..p_19)^2 = 5575770352437164555307208235572922334101742414066086493025 > 10^57
+PASS: Verified sigma(p^(2a)) mod 8/4 parity law, Phi_3(p)/3 ≡ 1 (mod 3), and smooth max-prime counter-obstructions (67, 79)
+
+=== LITERATURE AUDIT (NOV 2026) ===
+PASS: omega>=10 base square bound E = 1.530e+24, E' = 7.495e+25
+PASS: Naive product of first 11 primes >= 5 squared = 2.571e+27 (vs Fifka Nov 2026 certified N > 10^38)
+PASS: Independently verified Mandal (2025, arXiv:2504.08295) mod-8 identity for all a mod 4
+PASS: Verified (25/81) * 5^2 * 9^(omega-1) = 625 * 9^(omega-3) (weaker than Ward for omega >= 6)
+
+=== HEURISTIC & DENSITY CHECK ===
+INFO: First 11 primes >=5: min I(∏ p^2) = 2.268376, ceiling ∏ p/(p-1) = 2.297366 (vs target 1.800000)
+INFO: Ceiling for first 11 primes >= 5 vs 9/5: 2.29736647 (> 1.8)
