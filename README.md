@@ -13,7 +13,7 @@
 | **Rust Magnitude Record (`rust_certifier/`)** | $N > 10^{57}$ | Excludes $N \le 10^{57}$ for $\omega \in [10, 18]$ (`10.556 s`) + analytic $\omega \ge 19$ tail (`14.319 s` total) |
 | **Python Independent Audits (`analysis/`)** | 100% numeric & BibTeX alignment | Exact integer / `Fraction` cross-checks of Lean, Rust, and [`paper/main.tex`](paper/main.tex) |
 
-Full details and methodology are in [`paper/main.pdf`](paper/main.pdf) and [`REPORT.md`](REPORT.md).
+Full details and methodology are in [`paper/main.pdf`](paper/main.pdf).
 
 ## One-Click Reproduction
 
@@ -45,9 +45,7 @@ Optional flags: `--skip-lean`, `--skip-rust`, `--skip-audit`, `--pause`.
 ├── rust_certifier/           # Zero-dependency Rust certifier & closed-graph solver
 ├── analysis/                 # Exact-arithmetic verification & manuscript audit scripts
 ├── paper/                    # LaTeX source (main.tex, references.bib) & compiled main.pdf
-├── results/                  # Reference certification logs and checkpoints
-├── REPORT.md                 # Technical summary of results
-└── REVIEWS.md                # Literature & verification review notes
+└── results/                  # Reference certification logs and checkpoints
 ```
 
 ## AI Assistance Disclosure

@@ -1,7 +1,0 @@
-target/
-.lake/
-node_modules/
-.venv/
-*.png
-*.mp3
-*.log
